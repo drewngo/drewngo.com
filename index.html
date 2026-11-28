@@ -33,8 +33,7 @@
   a { color: var(--red); text-decoration: none; transition: color .3s ease; }
   a:hover { color: var(--ink); }
   a:focus-visible, button:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-  h1:focus { outline: none; }
-  h1:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
+  h1:focus, h1:focus-visible { outline: none; } /* focused by the router only so screen readers announce the new page */
   .lc { text-transform: lowercase; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   p { margin: 0 0 .9em; }
@@ -182,7 +181,7 @@
         <li><a href="#/now">now</a></li>
         <li><a href="#/projects">projects</a></li>
         <li><a href="#/work">work</a></li>
-        <li><a href="#/notebook">notebook</a></li>
+        <li><a href="#/thoughts">thoughts</a></li>
         <li><a href="#/contact">contact</a></li>
         <li><a href="#/credits">credits</a></li>
       </ul>
@@ -219,14 +218,14 @@
       <div id="work-list"></div>
     </div>
 
-    <div class="view" data-route="notebook" hidden>
+    <div class="view" data-route="thoughts" hidden>
       <p class="kicker" lang="ja" aria-hidden="true">覚書</p>
       <p class="disclaimer lc">all opinions are my own and do not reflect those of my employer or any organization i am affiliated with.</p>
-      <div id="notebook-list" aria-live="polite"><p class="status lc">retrieving…</p></div>
+      <div id="thoughts-list" aria-live="polite"><p class="status lc">retrieving…</p></div>
     </div>
 
     <div class="view" data-route="post" hidden>
-      <p class="kicker lc"><a href="#/notebook">← notebook</a></p>
+      <p class="kicker lc"><a href="#/thoughts">← thoughts</a></p>
       <p class="disclaimer lc">all opinions are my own and do not reflect those of my employer or any organization i am affiliated with.</p>
       <article class="post" id="post" aria-live="polite"></article>
     </div>
@@ -370,13 +369,13 @@
     $(b.getAttribute("aria-controls")).hidden = !open;
   });
 
-  /* ---------- notebook: every .md file in notebook/ is a post ----------
+  /* ---------- thoughts: every .md file in thoughts/ is a post ----------
      line 1 = title (a leading "# " is fine), line 2 = date (YYYY-MM-DD), rest = body.
      files named README.md / template.md or starting with "_" are skipped (use "_" for drafts).
      discovery: the local dev server's folder listing, else the GitHub contents API
      (GitHub Pages has no folder listings). */
-  const T_ROOT = "notebook/";
-  const T_API = "https://api.github.com/repos/drewngo/drewngo.com/contents/notebook";
+  const T_ROOT = "thoughts/";
+  const T_API = "https://api.github.com/repos/drewngo/drewngo.com/contents/thoughts";
   const isPost = (n) => /\.md$/i.test(n) && !/^_/.test(n) && !/^(readme|template)\.md$/i.test(n);
   function listFiles() {
     return fetch(T_ROOT, { cache: "no-cache" })
@@ -408,12 +407,12 @@
     .then((list) => list.filter(Boolean).sort((x, y) => y.date.localeCompare(x.date) || x.title.localeCompare(y.title))));
   const fmtDate = (iso) => { const [y, m, d] = String(iso).split("-").map(Number); return y ? `${m}/${d}/${String(y).slice(2)}` : ""; };
 
-  function renderNotebookList() {
+  function renderThoughtsList() {
     posts().then((list) => {
-      $("notebook-list").innerHTML = list.length
-        ? `<ul class="spec">` + list.map((x) => `<li><a href="#/notebook/${encodeURIComponent(x.slug)}">${e(x.title)}</a>${x.date ? ` <span class="date">[${e(fmtDate(x.date))}]</span>` : ""}</li>`).join("") + `</ul>`
+      $("thoughts-list").innerHTML = list.length
+        ? `<ul class="spec">` + list.map((x) => `<li><a href="#/thoughts/${encodeURIComponent(x.slug)}">${e(x.title)}</a>${x.date ? ` <span class="date">[${e(fmtDate(x.date))}]</span>` : ""}</li>`).join("") + `</ul>`
         : `<p class="status lc">nothing written yet.</p>`;
-    }).catch(() => { $("notebook-list").innerHTML = `<p class="status lc">can't reach the notebook right now.</p>`; });
+    }).catch(() => { $("thoughts-list").innerHTML = `<p class="status lc">can't reach my thoughts right now.</p>`; });
   }
 
   /* tiny markdown: # headings, paragraphs, - / 1. lists, > quotes, ``` code, ---, `code`, **b**, *i*, [link](url), ![img](src) */
@@ -454,7 +453,7 @@
       if (!x) throw 0;
       $("post").innerHTML = `<h2>${e(x.title)}</h2>${x.date ? `<span class="date">[${e(fmtDate(x.date))}]</span>` : ""}` + md(x.body);
       document.title = `${x.title.toLowerCase()} · ${S.name.toLowerCase()}`;
-    }).catch(() => { $("post").innerHTML = `<p class="status lc">that note isn't in the notebook.</p>`; });
+    }).catch(() => { $("post").innerHTML = `<p class="status lc">that note isn't in thoughts.</p>`; });
   }
 
   /* ---------- local time, alternating wichita / hampton every 10s ---------- */
@@ -491,22 +490,22 @@
   startLoop();
 
   /* ---------- hash router ---------- */
-  const TITLES = { "": S.name, about: "about", now: "now", projects: "projects", work: "work", contact: "contact", credits: "credits", notebook: "notebook", post: "notebook" };
+  const TITLES = { "": S.name, about: "about", now: "now", projects: "projects", work: "work", contact: "contact", credits: "credits", thoughts: "thoughts", post: "thoughts" };
   const views = [...document.querySelectorAll(".view")];
   const navLinks = [...document.querySelectorAll("#nav a")];
   let first = true;
   function route() {
     let r = location.hash.replace(/^#\/?/, "").toLowerCase(), slug = null;
-    if (r.startsWith("notebook/")) { slug = decodeURIComponent(r.slice("notebook/".length)); r = "post"; }
+    if (r.startsWith("thoughts/")) { slug = decodeURIComponent(r.slice("thoughts/".length)); r = "post"; }
     if (!(r in TITLES)) r = "";
-    if (r === "notebook") renderNotebookList();
+    if (r === "thoughts") renderThoughtsList();
     views.forEach((v) => {
       const on = v.dataset.route === r;
       v.hidden = !on;
       v.classList.toggle("in", on && !first);
     });
     navLinks.forEach((a) => {
-      if (a.getAttribute("href") === "#/" + (r === "post" ? "notebook" : r)) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("href") === "#/" + (r === "post" ? "thoughts" : r)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     $("title-link").textContent = TITLES[r];
