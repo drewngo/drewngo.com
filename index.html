@@ -320,7 +320,7 @@
 
   /* ---------- projects: "+ title" folds with "year — tags" ---------- */
   $("proj-list").innerHTML = S.projects.map((p, i) => {
-    const titleLink = p.href ? `&nbsp;<a href="${e(p.href)}" target="_blank" rel="noopener" aria-label="${e(p.title)} on ${e(p.linkText)}">↗</a>` : "";
+    const titleLink = p.href ? `&nbsp;<a href="${e(p.href)}" target="_blank" rel="noopener" aria-label="${e(p.title)} on ${e(p.linkText)}">&#x2197;&#xFE0E;</a>` : "";
     const inner = `
       <p class="line">${e(p.year)} — ${p.tags.map(e).join(", ")}</p>
       ${p.award ? `<p class="award"><span lang="ja">受賞</span><span class="lc">award — </span>${e(p.award)}</p>` : ""}
