@@ -163,8 +163,10 @@ def main():
         new["goodreads_read_count"] = read_count
     except Exception as e:
         # Keep the previous reading list; do not fail the run. Goodreads is
-        # best-effort until the reading source is replaced.
+        # best-effort until the reading source is replaced. Still surface it
+        # as an Actions annotation so a stale shelf is visible.
         print("goodreads failed (keeping previous reading list):", e, file=sys.stderr)
+        print(f"::warning title=Goodreads fetch failed::keeping previous reading list ({e})")
 
     if new != old:
         write_gist(new)
