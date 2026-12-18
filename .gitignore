@@ -3,3 +3,6 @@ lab/
 research_notes/
 reports/
 __pycache__/
+
+# Cloudflare Wrangler local cache
+.wrangler/
