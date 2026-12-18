@@ -6,7 +6,9 @@ but the profile does show each shelf's count. When a book drops off
 currently-reading and the read count goes up, that book is kept as the
 last read (status "finished"). The last count is stored in the gist.
 
-If a source fails, its previous value is kept.
+If a source fails, its previous value is kept. A Letterboxd failure fails the
+run; a Goodreads failure only warns, because Goodreads puts public profiles
+behind an AWS WAF JS challenge that a plain HTTP client cannot pass.
 
 Env:
   GIST_TOKEN        GitHub token that can write gists
@@ -33,7 +35,7 @@ def http(url, method="GET", data=None, headers=None):
     req = urllib.request.Request(url, method=method, data=data, headers=headers or {})
     req.add_header("User-Agent", "currently-updater")
     with urllib.request.urlopen(req, timeout=30) as res:
-        return res.read()
+        return res.status, res.read()
 
 
 def gh_headers():
@@ -44,7 +46,8 @@ def gh_headers():
 
 
 def read_gist():
-    gist = json.loads(http("https://api.github.com/gists/" + GIST_ID, headers=gh_headers()))
+    _, body = http("https://api.github.com/gists/" + GIST_ID, headers=gh_headers())
+    gist = json.loads(body)
     return json.loads(gist["files"][GIST_FILE]["content"])
 
 
@@ -61,7 +64,8 @@ def stars(rating):
 
 
 def latest_film(user):
-    root = ET.fromstring(http(f"https://letterboxd.com/{user}/rss/"))
+    _, body = http(f"https://letterboxd.com/{user}/rss/")
+    root = ET.fromstring(body)
     for item in root.iter("item"):
         title = item.findtext("letterboxd:filmTitle", namespaces=LB_NS)
         if not title:  # skip list posts etc.
@@ -84,7 +88,10 @@ def latest_film(user):
 
 def goodreads_profile(url):
     """Return (books on currently-reading, number of books on the read shelf)."""
-    page = http(url).decode("utf-8", "replace")
+    status, body = http(url)
+    page = body.decode("utf-8", "replace")
+    if status == 202 or "awswaf" in page.lower():
+        raise ValueError(f"blocked by AWS WAF challenge (HTTP {status})")
     count = re.search(r'\?shelf=read">\s*read&lrm;\s*\((\d+)\)', page)
     if not count:
         raise ValueError("read shelf count not found; profile layout changed?")
@@ -155,8 +162,11 @@ def main():
         new["reading"] = [prev.get(b["title"], b) for b in books] + last_read
         new["goodreads_read_count"] = read_count
     except Exception as e:
-        print("goodreads failed:", e, file=sys.stderr)
-        failed = True
+        # Keep the previous reading list; do not fail the run. Goodreads is
+        # best-effort until the reading source is replaced. Still surface it
+        # as an Actions annotation so a stale shelf is visible.
+        print("goodreads failed (keeping previous reading list):", e, file=sys.stderr)
+        print(f"::warning title=Goodreads fetch failed::keeping previous reading list ({e})")
 
     if new != old:
         write_gist(new)
@@ -164,7 +174,8 @@ def main():
     else:
         print("no change")
 
-    # fail the run so a broken source shows up in Actions
+    # fail the run so a broken source shows up in Actions (Goodreads failures
+    # only warn; see the goodreads handler above)
     sys.exit(1 if failed else 0)
 
 
